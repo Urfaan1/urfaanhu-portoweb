@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+:root {
+  --bg-dark: #0c0c0e;
+  --bg-bone: #f4f2ed;
+  --accent-code: #3b7bff;
+  --accent-create: #ff3b1f;
+}
+
+@layer base {
+  body {
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--bg-bone);
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.font-serif-editorial {
+  font-family: 'Instrument Serif', Georgia, serif;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Subtle architectural blueprint grid for the Programmer side */
+.bg-code-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Subtle editorial paper dot grid for the Creator side */
+.bg-creator-dots {
+  background-image: radial-gradient(rgba(12, 12, 14, 0.11) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 24s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-slow-spin {
+  animation: slow-spin 22s linear infinite;
+}
+
+@keyframes screen-shake-kf {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  15% {
+    transform: translate3d(-4px, 3px, 0);
+  }
+  30% {
+    transform: translate3d(4px, -3px, 0);
+  }
+  45% {
+    transform: translate3d(-3px, -2px, 0);
+  }
+  60% {
+    transform: translate3d(3px, 2px, 0);
+  }
+  75% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.screen-shake {
+  animation: screen-shake-kf 0.26s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@media (pointer: fine) {
+  body.custom-cursor-active,
+  body.custom-cursor-active * {
+    cursor: none !important;
+  }
+}
