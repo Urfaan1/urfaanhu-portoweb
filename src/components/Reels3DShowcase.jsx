@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronUp, ChevronDown, ArrowUpRight, Play } from 'lucide-react';
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ArrowUpRight, Play } from 'lucide-react';
 import { REELS_ARCHIVE } from '../data/portfolioData';
 
 const FILTERS = ['Semua', 'Instagram', 'TikTok'];
@@ -7,8 +7,15 @@ const FILTERS = ['Semua', 'Instagram', 'TikTok'];
 export default function Reels3DShowcase() {
   const [filter, setFilter] = useState('Semua');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
   const wheelLockRef = useRef(0);
   const stageRef = useRef(null);
+  const dragStartXRef = useRef(0);
+  const dragStartYRef = useRef(0);
+  const dragMovedRef = useRef(false);
+  const isPointerDownRef = useRef(false);
 
   const items = useMemo(
     () => (filter === 'Semua' ? REELS_ARCHIVE : REELS_ARCHIVE.filter((r) => r.platform === filter)),
@@ -18,6 +25,7 @@ export default function Reels3DShowcase() {
   // Reset activeIndex when filter changes
   useEffect(() => {
     setActiveIndex(0);
+    setDragOffset(0);
   }, [filter]);
 
   const safeIndex = Math.min(activeIndex, Math.max(0, items.length - 1));
@@ -30,6 +38,16 @@ export default function Reels3DShowcase() {
   const handleWheel = (e) => {
     const isAtTop = safeIndex === 0 && e.deltaY < 0;
     const isAtBottom = safeIndex === items.length - 1 && e.deltaY > 0;
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 15) {
+      e.preventDefault();
+      const now = Date.now();
+      if (now - wheelLockRef.current < 320) return;
+      wheelLockRef.current = now;
+      if (e.deltaX > 15) goNext();
+      else goPrev();
+      return;
+    }
+
     if (isAtTop || isAtBottom) return; // Let outer page scroll naturally
 
     e.preventDefault();
@@ -47,6 +65,41 @@ export default function Reels3DShowcase() {
     el.addEventListener('wheel', handleWheel, { passive: false });
     return () => el.removeEventListener('wheel', handleWheel);
   });
+
+  // Pointer/Touch Drag handlers for horizontal swipe left/right
+  const handlePointerDown = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    isPointerDownRef.current = true;
+    dragMovedRef.current = false;
+    dragStartXRef.current = e.clientX;
+    dragStartYRef.current = e.clientY;
+    setIsDragging(true);
+    setDragOffset(0);
+  };
+
+  const handlePointerMove = (e) => {
+    if (!isPointerDownRef.current) return;
+    const dx = e.clientX - dragStartXRef.current;
+    const dy = e.clientY - dragStartYRef.current;
+
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+      dragMovedRef.current = true;
+      setDragOffset(Math.max(-180, Math.min(180, dx)));
+    }
+  };
+
+  const handlePointerEnd = () => {
+    if (!isPointerDownRef.current) return;
+    isPointerDownRef.current = false;
+    setIsDragging(false);
+
+    if (dragOffset < -45) {
+      goNext();
+    } else if (dragOffset > 45) {
+      goPrev();
+    }
+    setDragOffset(0);
+  };
 
   return (
     <section
@@ -175,95 +228,140 @@ export default function Reels3DShowcase() {
             </div>
           </div>
 
-          {/* Right Side: 3D Receding Depth Cards Stack */}
-          <div
-            className="lg:col-span-6 relative h-[320px] sm:h-[380px] flex items-center justify-center lg:justify-end"
-            style={{ perspective: '1200px' }}
-          >
-            <div className="relative w-[220px] sm:w-[270px] h-[300px] sm:h-[360px]" style={{ transformStyle: 'preserve-3d' }}>
-              {items.map((item, idx) => {
-                const diff = idx - safeIndex;
-                // Cards further back recede in Z, shift slightly right and fade out
-                if (diff < -1 || diff > 4) return null;
+          {/* Right Side: Swipeable 3D Receding Depth Cards Stack */}
+          <div className="lg:col-span-6 flex flex-col items-center lg:items-end gap-5">
+            <div
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerEnd}
+              onPointerCancel={handlePointerEnd}
+              onPointerLeave={handlePointerEnd}
+              className="relative h-[320px] sm:h-[380px] w-full flex items-center justify-center lg:justify-end select-none touch-pan-y cursor-grab active:cursor-grabbing"
+              style={{ perspective: '1200px' }}
+            >
+              <div
+                className="relative w-[220px] sm:w-[270px] h-[300px] sm:h-[360px]"
+                style={{ transformStyle: 'preserve-3d' }}
+              >
+                {items.map((item, idx) => {
+                  const diff = idx - safeIndex;
+                  if (diff < -1 || diff > 4) return null;
 
-                const isPassed = diff < 0;
-                const translateZ = isPassed ? 240 : -diff * 110;
-                const translateX = isPassed ? -60 : diff * 38;
-                const translateY = isPassed ? 20 : -diff * 12;
-                const opacity = isPassed ? 0 : Math.max(0.18, 1 - diff * 0.22);
-                const rotateY = isPassed ? 18 : -16;
-                const zIndex = 20 - diff;
+                  const isPassed = diff < 0;
+                  const liveShiftX = diff === 0 ? dragOffset : dragOffset * 0.25;
+                  const liveRotY = diff === 0 ? dragOffset * 0.08 : 0;
 
-                return (
-                  <a
-                    key={item.id}
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => {
-                      if (diff !== 0) {
-                        e.preventDefault();
-                        setActiveIndex(idx);
-                      }
-                    }}
-                    style={{
-                      transform: `translate3d(${translateX}px, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg)`,
-                      opacity,
-                      zIndex,
-                    }}
-                    className={`absolute inset-0 rounded-2xl overflow-hidden border shadow-2xl transition-all duration-700 ease-out flex flex-col justify-between p-5 bg-gradient-to-br ${item.gradient} ${
-                      diff === 0 ? 'border-white/50 shadow-[0_25px_70px_rgba(0,0,0,0.65)]' : 'border-white/20'
-                    }`}
-                  >
-                    {/* Real Thumbnail Image */}
-                    {item.thumbnail && (
-                      <>
-                        <img
-                          src={item.thumbnail}
-                          alt={item.title}
-                          loading="lazy"
-                          className="absolute inset-0 w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/45" />
-                      </>
-                    )}
+                  const translateZ = isPassed ? 240 : -diff * 110;
+                  const translateX = (isPassed ? -60 : diff * 38) + liveShiftX;
+                  const translateY = isPassed ? 20 : -diff * 12;
+                  const opacity = isPassed ? 0 : Math.max(0.18, 1 - diff * 0.22);
+                  const rotateY = (isPassed ? 18 : -16) + liveRotY;
+                  const zIndex = 20 - diff;
 
-                    {/* Top Badges */}
-                    <div className="relative z-10 flex items-center justify-between gap-2">
-                      <span className="font-mono-tech text-[10px] px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-sm text-white uppercase tracking-wider">
-                        {item.platform}
-                      </span>
-                      <span className="font-mono-tech text-[10px] px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-sm text-white/90">
-                        #{item.num}
-                      </span>
-                    </div>
+                  return (
+                    <a
+                      key={item.id}
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      draggable={false}
+                      onClick={(e) => {
+                        if (dragMovedRef.current) {
+                          e.preventDefault();
+                          dragMovedRef.current = false;
+                          return;
+                        }
+                        if (diff !== 0) {
+                          e.preventDefault();
+                          setActiveIndex(idx);
+                        }
+                      }}
+                      style={{
+                        transform: `translate3d(${translateX}px, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg)`,
+                        opacity,
+                        zIndex,
+                        transitionDuration: isDragging ? '0ms' : '650ms',
+                      }}
+                      className={`absolute inset-0 rounded-2xl overflow-hidden border shadow-2xl transition-all ease-out flex flex-col justify-between p-5 bg-gradient-to-br ${item.gradient} ${
+                        diff === 0 ? 'border-white/50 shadow-[0_25px_70px_rgba(0,0,0,0.65)]' : 'border-white/20'
+                      }`}
+                    >
+                      {/* Real Thumbnail Image */}
+                      {item.thumbnail && (
+                        <>
+                          <img
+                            src={item.thumbnail}
+                            alt={item.title}
+                            loading="lazy"
+                            draggable={false}
+                            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/45 pointer-events-none" />
+                        </>
+                      )}
 
-                    {/* Center Play Trigger */}
-                    <div className="relative z-10 flex items-center justify-center">
-                      <div className="w-14 h-14 rounded-full bg-black/35 backdrop-blur-md border border-white/50 flex items-center justify-center text-white shadow-lg">
-                        <Play className="w-6 h-6 fill-current ml-0.5" />
+                      {/* Top Badges */}
+                      <div className="relative z-10 flex items-center justify-between gap-2 pointer-events-none">
+                        <span className="font-mono-tech text-[10px] px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-sm text-white uppercase tracking-wider">
+                          {item.platform}
+                        </span>
+                        <span className="font-mono-tech text-[10px] px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-sm text-white/90">
+                          #{item.num}
+                        </span>
                       </div>
-                    </div>
 
-                    {/* Bottom Card Info */}
-                    <div className="relative z-10">
-                      <p className="font-mono-tech text-[10px] text-white/85 mb-1 truncate">
-                        {item.account} • {item.date}
-                      </p>
-                      <p className="font-display font-bold text-sm leading-snug text-white line-clamp-2">
-                        {item.title}
-                      </p>
-                    </div>
-                  </a>
-                );
-              })}
+                      {/* Center Play Trigger */}
+                      <div className="relative z-10 flex items-center justify-center pointer-events-none">
+                        <div className="w-14 h-14 rounded-full bg-black/35 backdrop-blur-md border border-white/50 flex items-center justify-center text-white shadow-lg">
+                          <Play className="w-6 h-6 fill-current ml-0.5" />
+                        </div>
+                      </div>
+
+                      {/* Bottom Card Info */}
+                      <div className="relative z-10 pointer-events-none">
+                        <p className="font-mono-tech text-[10px] text-white/85 mb-1 truncate">
+                          {item.account} • {item.date}
+                        </p>
+                        <p className="font-display font-bold text-sm leading-snug text-white line-clamp-2">
+                          {item.title}
+                        </p>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Horizontal Left/Right Controls */}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={goPrev}
+                disabled={safeIndex === 0}
+                aria-label="Geser Kiri"
+                className="w-10 h-10 rounded-full border border-white/25 flex items-center justify-center text-white hover:bg-[#f4f2ed] hover:text-[#0c0c0e] transition cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <span className="font-mono-tech text-[11px] text-white/60 min-w-[64px] text-center">
+                {String(safeIndex + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
+              </span>
+              <button
+                type="button"
+                onClick={goNext}
+                disabled={safeIndex === items.length - 1}
+                aria-label="Geser Kanan"
+                className="w-10 h-10 rounded-full border border-white/25 flex items-center justify-center text-white hover:bg-[#f4f2ed] hover:text-[#0c0c0e] transition cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
             </div>
           </div>
         </div>
 
         {/* Subtle bottom helper hint */}
         <p className="mt-8 text-center lg:text-left font-mono-tech text-[10px] uppercase tracking-[0.16em] text-white/40">
-          Scroll di area ini atau klik panah untuk menggeser kartu 3D • Klik kartu depan untuk membuka link Reel
+          Geser kartu kiri/kanan, scroll, atau klik panah • Klik kartu depan untuk membuka link Reel
         </p>
       </div>
     </section>
