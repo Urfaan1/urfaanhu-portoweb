@@ -81,16 +81,15 @@ export default function HomePage() {
 
     try {
       const formData = new FormData();
+      formData.append('access_key', 'ac83bae2-9655-40d2-9f6f-2e46d3976efb');
+      formData.append('subject', `Pesan Baru dari Portofolio ${PROFILE.brandName} — ${form.name.trim()}`);
+      formData.append('from_name', `${PROFILE.brandName} Portfolio`);
       formData.append('name', form.name.trim());
       formData.append('email', form.email.trim());
       formData.append('message', form.message.trim());
-      formData.append('_subject', `Pesan Baru dari Portofolio ${PROFILE.brandName} — ${form.name.trim()}`);
-      formData.append('_template', 'table');
-      formData.append('_captcha', 'false');
-      formData.append('_replyto', form.email.trim());
-      formData.append('_honey', '');
+      formData.append('botcheck', '');
 
-      const res = await fetch(`https://formsubmit.co/ajax/${PROFILE.email}`, {
+      const res = await fetch('https://api.web3forms.com/submit', {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -100,16 +99,10 @@ export default function HomePage() {
       });
 
       const data = await res.json().catch(() => ({}));
-      const rawMsg = String(data.message || '');
 
-      if (!res.ok || data.success === 'false' || data.success === false) {
-        if (rawMsg.toLowerCase().includes('activation')) {
-          throw new Error(
-            `Form perlu diaktifkan dulu. Cek inbox (atau Spam/Promosi) di ${PROFILE.email} lalu klik "Activate Form" dari FormSubmit.`
-          );
-        }
+      if (!res.ok || !data.success) {
         throw new Error(
-          rawMsg || 'Server email sedang sibuk. Silakan coba lagi sebentar atau kirim langsung via email.'
+          data.message || 'Gagal mengirim pesan. Silakan coba lagi atau kirim langsung via email.'
         );
       }
 
@@ -694,7 +687,7 @@ export default function HomePage() {
             className="lg:col-span-6 p-6 sm:p-9 rounded-3xl bg-white/[0.04] border border-white/15 space-y-4"
           >
             {/* Honeypot anti-spam */}
-            <input type="text" name="_honey" className="hidden" tabIndex={-1} autoComplete="off" />
+            <input type="checkbox" name="botcheck" className="hidden" tabIndex={-1} autoComplete="off" />
             <div>
               <label className="block font-mono-tech text-[11px] uppercase tracking-wider text-white/55 mb-1.5">
                 Nama Anda
