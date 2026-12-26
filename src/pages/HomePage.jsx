@@ -76,36 +76,56 @@ export default function HomePage() {
     setSent(false);
     setSendError('');
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
     try {
+      const formData = new FormData();
+      formData.append('name', form.name.trim());
+      formData.append('email', form.email.trim());
+      formData.append('message', form.message.trim());
+      formData.append('_subject', `Pesan Baru dari Portofolio ${PROFILE.brandName} — ${form.name.trim()}`);
+      formData.append('_template', 'table');
+      formData.append('_captcha', 'false');
+      formData.append('_replyto', form.email.trim());
+      formData.append('_honey', '');
+
       const res = await fetch(`https://formsubmit.co/ajax/${PROFILE.email}`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify({
-          name: form.name,
-          email: form.email,
-          message: form.message,
-          _subject: `Pesan Baru dari Portofolio ${PROFILE.brandName} — ${form.name}`,
-          _template: 'table',
-          _captcha: 'false',
-        }),
+        body: formData,
+        signal: controller.signal,
       });
 
       const data = await res.json().catch(() => ({}));
+      const rawMsg = String(data.message || '');
+
       if (!res.ok || data.success === 'false' || data.success === false) {
-        throw new Error(data.message || 'Gagal mengirim pesan.');
+        if (rawMsg.toLowerCase().includes('activation')) {
+          throw new Error(
+            `Form perlu diaktifkan dulu. Cek inbox (atau Spam/Promosi) di ${PROFILE.email} lalu klik "Activate Form" dari FormSubmit.`
+          );
+        }
+        throw new Error(
+          rawMsg || 'Server email sedang sibuk. Silakan coba lagi sebentar atau kirim langsung via email.'
+        );
       }
 
       setSent(true);
       setForm({ name: '', email: '', message: '' });
-      setTimeout(() => setSent(false), 6000);
+      setTimeout(() => setSent(false), 7000);
     } catch (err) {
-      setSendError(
-        err.message || 'Koneksi gagal. Anda juga dapat langsung mengirim lewat aplikasi email.'
-      );
+      if (err.name === 'AbortError') {
+        setSendError('Koneksi timeout. Silakan coba kirim ulang atau gunakan tombol email langsung.');
+      } else {
+        setSendError(
+          err.message || 'Gagal mengirim pesan. Anda juga dapat langsung mengirim lewat aplikasi email.'
+        );
+      }
     } finally {
+      clearTimeout(timeoutId);
       setSending(false);
     }
   };
@@ -644,7 +664,7 @@ export default function HomePage() {
       </section>
 
       {/* 8. CONTACT */}
-      <section id="contact" className="py-24 px-6 sm:px-10 bg-[#0c0c0e] text-[#f4f2ed] border-t border-white/10">
+      <section id="contact" className="py-20 pb-24 sm:py-24 px-6 sm:px-10 bg-[#0c0c0e] text-[#f4f2ed] border-t border-white/10">
         <div className="max-w-[1280px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12">
           <div className="lg:col-span-6">
             <p className="font-mono-tech text-xs tracking-[0.2em] uppercase text-[#ff3b1f]">
@@ -671,8 +691,10 @@ export default function HomePage() {
 
           <form
             onSubmit={handleContactSubmit}
-            className="lg:col-span-6 p-7 sm:p-9 rounded-3xl bg-white/[0.04] border border-white/15 space-y-4"
+            className="lg:col-span-6 p-6 sm:p-9 rounded-3xl bg-white/[0.04] border border-white/15 space-y-4"
           >
+            {/* Honeypot anti-spam */}
+            <input type="text" name="_honey" className="hidden" tabIndex={-1} autoComplete="off" />
             <div>
               <label className="block font-mono-tech text-[11px] uppercase tracking-wider text-white/55 mb-1.5">
                 Nama Anda
@@ -713,22 +735,22 @@ export default function HomePage() {
               />
             </div>
             {sent && (
-              <p className="font-mono-tech text-xs text-emerald-400">
-                Pesan berhasil dikirim ke {PROFILE.email}! (Jika ini pengiriman pertama, cek kotak masuk Gmail untuk klik tombol konfirmasi FormSubmit.)
-              </p>
+              <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 font-mono-tech text-xs text-emerald-300 leading-relaxed">
+                ✓ Pesan berhasil dikirim ke {PROFILE.email}! Terima kasih sudah menghubungi {PROFILE.brandName}.
+              </div>
             )}
             {sendError && (
-              <p className="font-mono-tech text-xs text-[#ff7059]">
-                {sendError}{' '}
+              <div className="p-3.5 rounded-xl bg-[#ff3b1f]/15 border border-[#ff3b1f]/40 font-mono-tech text-xs text-[#ff9b8c] leading-relaxed space-y-2">
+                <p>{sendError}</p>
                 <a
                   href={`mailto:${PROFILE.email}?subject=${encodeURIComponent(
                     `Kolaborasi dengan ${form.name || 'Pengunjung'}`
                   )}&body=${encodeURIComponent(form.message)}`}
-                  className="underline text-white"
+                  className="inline-block underline font-semibold text-white hover:text-[#f4f2ed]"
                 >
-                  Kirim lewat Gmail/Email langsung
+                  Kirim lewat Gmail / Email langsung ↗
                 </a>
-              </p>
+              </div>
             )}
             <button
               type="submit"
