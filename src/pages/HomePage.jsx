@@ -4,6 +4,12 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import Reels3DShowcase from '../components/Reels3DShowcase';
 import PaperPlanesLayer from '../components/PaperPlanesLayer';
+import {
+  usePhoneTilt,
+  HangingPortrait,
+  FloatingLaptop,
+  FloatingCamera,
+} from '../components/MobileTiltDecor';
 import { PROFILE, TWO_SIDES, PORTRAITS, METRICS, MARQUEE_ITEMS, PROJECTS, CLIENTS } from '../data/portfolioData';
 
 const PROJECTS_HEADER = 'Projek';
@@ -23,6 +29,7 @@ export default function HomePage() {
   const [splitProgress, setSplitProgress] = useState(0);
   const heroStageRef = useRef(null);
   const manifestoRef = useRef(null);
+  const { tilt, needsPermission, requestTiltPermission } = usePhoneTilt();
 
   useEffect(() => {
     let rafId;
@@ -167,6 +174,27 @@ export default function HomePage() {
               {/* Subtle cobalt ambient glow */}
               <div className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-[#3b7bff]/15 blur-[100px]" />
 
+              {/* Mobile-only hanging portrait & floating laptop */}
+              <HangingPortrait
+                src={TWO_SIDES.left.portrait}
+                alt="Urfan Programmer"
+                label="SIDE A"
+                theme="dark"
+                tilt={tilt}
+              />
+              <FloatingLaptop tilt={tilt} />
+
+              {/* iOS Safari motion permission button (mobile only) */}
+              {needsPermission && (
+                <button
+                  type="button"
+                  onClick={requestTiltPermission}
+                  className="md:hidden relative z-30 self-start mb-3 px-3 py-1 rounded-full bg-[#3b7bff]/20 border border-[#689bff]/60 font-mono-tech text-[10px] tracking-wider uppercase text-[#b8d0ff]"
+                >
+                  Aktifkan Gerak HP
+                </button>
+              )}
+
               {/* Top Metadata */}
               <div className="relative z-10 flex items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-2 font-mono-tech text-[10px] sm:text-[11px] tracking-[0.16em] text-[#7aa6ff] uppercase">
@@ -177,7 +205,7 @@ export default function HomePage() {
               </div>
 
               {/* Center Statement */}
-              <div className="relative z-10 my-8 md:my-auto max-w-lg">
+              <div className="relative z-10 my-8 md:my-auto max-w-lg pr-20 sm:pr-0">
                 <p className="font-mono-tech text-xs tracking-[0.22em] text-white/60 uppercase mb-3">
                   SISI KIRI — {TWO_SIDES.left.role}
                 </p>
@@ -242,6 +270,16 @@ export default function HomePage() {
               {/* Subtle vermilion ambient glow */}
               <div className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-[#ff3b1f]/15 blur-[100px]" />
 
+              {/* Mobile-only hanging portrait & floating camera */}
+              <HangingPortrait
+                src={TWO_SIDES.right.portrait}
+                alt="Urfan Konten Kreator"
+                label="SIDE B"
+                theme="light"
+                tilt={tilt}
+              />
+              <FloatingCamera tilt={tilt} />
+
               {/* Top Metadata */}
               <div className="relative z-10 flex items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-2 font-mono-tech text-[10px] sm:text-[11px] tracking-[0.16em] text-[#ff3b1f] uppercase">
@@ -252,7 +290,7 @@ export default function HomePage() {
               </div>
 
               {/* Center Statement */}
-              <div className="relative z-10 my-8 md:my-auto max-w-lg md:ml-auto md:text-right">
+              <div className="relative z-10 my-8 md:my-auto max-w-lg md:ml-auto md:text-right pr-20 sm:pr-0">
                 <p className="font-mono-tech text-xs tracking-[0.22em] text-black/55 uppercase mb-3">
                   SISI KANAN — {TWO_SIDES.right.role}
                 </p>
